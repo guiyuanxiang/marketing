@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>营销中心 - 抽奖与活动任务 技术说明</title>
+  <style>
+    :root {
+      --bg: #fafafa;
+      --paper: #ffffff;
+      --text: #1a1a1a;
+      --muted: #5c5c5c;
+      --border: #e0e0e0;
+      --accent: #0969da;
+      --code-bg: #f6f8fa;
+      --pre-bg: #0d1117;
+      --pre-text: #e6edf3;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      font-size: 16px;
+      line-height: 1.65;
+      color: var(--text);
+      background: var(--bg);
+    }
+    .wrap {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 2.5rem 1.5rem 4rem;
+    }
+    article {
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2rem 2.25rem 2.5rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,.06);
+    }
+    h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      margin: 0 0 1rem;
+      line-height: 1.3;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.75rem;
+    }
+    .lead {
+      margin: 0 0 1.5rem;
+      padding: 0.75rem 1rem;
+      background: var(--code-bg);
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+    .lead strong { color: var(--text); }
+    hr {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 1.75rem 0;
+    }
+    h2 {
+      font-size: 1.35rem;
+      margin: 2rem 0 0.75rem;
+      padding-top: 0.25rem;
+    }
+    h2:first-of-type { margin-top: 0; }
+    h3 {
+      font-size: 1.1rem;
+      margin: 1.35rem 0 0.5rem;
+      color: #222;
+    }
+    p { margin: 0.65rem 0; }
+    ul, ol { margin: 0.5rem 0 0.75rem; padding-left: 1.35rem; }
+    li { margin: 0.35rem 0; }
+    strong { font-weight: 600; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+      margin: 0.75rem 0 1rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 0.5rem 0.65rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: var(--code-bg);
+      font-weight: 600;
+    }
+    tr:nth-child(even) td { background: #fcfcfc; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 0.88em;
+      background: var(--code-bg);
+      padding: 0.15em 0.4em;
+      border-radius: 4px;
+    }
+    pre {
+      margin: 0.75rem 0 1rem;
+      padding: 1rem 1.1rem;
+      background: var(--pre-bg);
+      color: var(--pre-text);
+      border-radius: 6px;
+      overflow-x: auto;
+      font-size: 0.82rem;
+      line-height: 1.5;
+    }
+    pre code {
+      background: none;
+      padding: 0;
+      font-size: inherit;
+      color: inherit;
+    }
+    .footnote {
+      margin-top: 2rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.88rem;
+      color: var(--muted);
+      font-style: italic;
+    }
+    @media print {
+      body { background: #fff; }
+      .wrap { padding: 0; max-width: none; }
+      article { border: none; box-shadow: none; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <article>
+      <h1>营销中心 - 抽奖与活动任务 技术说明</h1>
+      <p class="lead">面向技术人员：未接触过本业务与代码的同事，通过本文档可了解<strong>系统在做什么、怎么做的、关键实现与数据在哪、如何扩展与排查</strong>。不依赖其他业务文档。</p>
+
+      <hr />
+
+      <h2>一、系统在做什么</h2>
+      <p>本模块属于 <strong>marketing-service（营销中心）</strong>，主要做两件事：</p>
+
+      <h3>1.1 抽奖</h3>
+      <ul>
+        <li><strong>场景</strong>：用户在活动页点击「抽奖」。系统根据活动配置判断本次是「免费抽奖」还是「消耗 1 次抽奖机会」；若没有机会则可用「抽奖积分」兑换机会。抽奖结果按奖池权重随机，可能中实物、通卡、Ko 币或「感谢参与」。中奖后落库、发奖（调通卡/积分等下游），并给用户发一条中奖短信。</li>
+        <li><strong>谁在用</strong>：前端/网关传入 <code>userId</code>、<code>activityId</code>，调用抽奖接口；核心逻辑在本服务内完成，依赖用户中心、通卡、积分、短信等外部接口。</li>
+      </ul>
+
+      <h3>1.2 活动任务（做任务得奖励）</h3>
+      <ul>
+        <li><strong>场景</strong>：业务库某张表发生变更（例如用户开了一局台球并关台、用户签到、用户充值）。Canal 把变更推到 Kafka，本服务消费后根据「活动配置」判断：这条数据是否命中某条「任务规则」（如开台满 1 小时、充值满 100 元）。若命中且未超限，则给该用户发对应奖励（抽奖积分、抽奖机会、通卡、Ko 币等）。</li>
+        <li><strong>谁在用</strong>：无直接 HTTP 入口；由 Kafka 消费者拉取消息后调用本模块的 <code>MessageProcessorContextV2#onMessage(queueName, messageContent)</code>，按队列名找到订阅该数据源的活动与任务，逐条处理。</li>
+      </ul>
+
+      <hr />
+
+      <h2>二、核心概念（必读）</h2>
+      <p>阅读后续实现前，先统一术语：</p>
+      <table>
+        <thead>
+          <tr><th>概念</th><th>含义</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>平台活动</strong></td><td>一次营销活动的配置主体，有活动 ID、名称、时间、状态；可关联多条「任务」和一个「抽奖配置」。</td></tr>
+          <tr><td><strong>活动任务</strong></td><td>某活动下的一条「做 XX 即得 YY 奖励」的规则，绑定一个<strong>数据源</strong>（哪张表的变更）和<strong>规则表达式</strong>（如 duration&gt;=60），以及<strong>奖励类型</strong>（通卡/Ko 币/抽奖积分等）。</td></tr>
+          <tr><td><strong>数据源</strong></td><td>指一类业务数据，由 Kafka 的 topic/队列名标识，如开台表、签到表、充值表。一个活动任务只会订阅一个数据源。</td></tr>
+          <tr><td><strong>抽奖配置</strong></td><td>存于活动表的 JSON 字段，包含：每日免费抽奖次数、积分兑换抽奖机会的规则、奖池在另外的奖池表中配置。</td></tr>
+          <tr><td><strong>抽奖机会</strong></td><td>一条可被消耗的「抽一次奖」的资格，来自任务奖励或由「抽奖积分」按规则兑换，表 <code>marketing_activity_lottery_chance</code>。</td></tr>
+          <tr><td><strong>抽奖积分</strong></td><td>用户在做任务时获得的积分，用于兑换抽奖机会，由前缀账户（抽奖专用）管理。</td></tr>
+          <tr><td><strong>RewardType</strong></td><td>枚举：奖品/奖励类型，如 Ko 币、通卡、实物、感谢参与、抽奖机会、抽奖积分等，代码里用数字 code 区分。</td></tr>
+        </tbody>
+      </table>
+
+      <hr />
+
+      <h2>三、整体技术架构</h2>
+
+      <h3>3.1 抽奖链路（请求驱动）</h3>
+      <pre><code>前端/网关
+  → MarketingActivityLotteryManager#lotteryLogic(activityId, userId)
+  → MarketingActivityLotteryManagerImpl
+      → 查活动、校验时间、解析 exchangeChanceConfig
+      → 免费次数够？走免费抽奖；否则扣 1 次抽奖机会（没有则先扣积分兑换机会）
+      → getReward() 按奖池权重随机出奖品
+      → 写中奖记录、processReward() 调下游发奖、sendLotteryWinSms() 发短信
+  → 返回中奖结果给前端</code></pre>
+      <p>依赖：DB（活动/奖池/机会/中奖记录）、Redis（免费次数、奖池计数）、UserBaseInfoServiceApi、UserPassCardApi、IntegralAccountManager、SmsApi 等。</p>
+
+      <h3>3.2 活动任务链路（消息驱动）</h3>
+      <pre><code>业务库表变更
+  → Canal 采集 binlog → 投递到 Kafka（topic 与表对应）
+  → 本服务 Kafka 消费者
+  → MessageProcessorContextV2#onMessage(queueName, messageContent)
+      → 按 queueName 取「订阅该数据源」的活动任务列表（PlatformActivityCache）
+      → 按 queueName 取对应的 TaskProcessorV2 列表（如 OpenTableInfoSource）
+      → 对每条活动任务：processor.handle(flatMessage, activityProcessDto)
+          → convert：把 FlatMessage 转成 TaskRequestV2（含用户、业务数据）
+          → check：活动是否上线、是否在时间范围内、台球馆是否允许、规则表达式是否满足
+          → process：计算进度、是否完成
+          → 若完成：写/更新 MarketingUserTask，再按 rewardType 取 RewardGiverV2 执行 give()
+      → give() 内会做总次数/每日次数限流（Redis），通过则写奖励记录并调下游发奖
+  → 消息去重（同一消息 3 小时内同一 processor 只处理一次）</code></pre>
+      <p>依赖：Kafka、DB（活动/任务/用户任务/奖励记录）、Redis（限流、缓存）、规则引擎（内存求值）、通卡/积分等下游 API。</p>
+
+      <h3>3.3 模块与包结构（便于找代码）</h3>
+      <ul>
+        <li><strong>抽奖</strong>：<code>org.xteam.marketing.center.manager.MarketingActivityLotteryManager</code>（接口）、<code>impl.MarketingActivityLotteryManagerImpl</code>（实现）。</li>
+        <li><strong>活动任务</strong>：<code>platformActivity</code> 包下
+          <ul>
+            <li><code>MessageProcessorContextV2</code>：消息入口、Processor/RewardGiver 注册与分发；</li>
+            <li><code>datasource</code> 下各 XxxSource：按数据源划分的 TaskProcessorV2 实现；</li>
+            <li><code>reward</code> 下各 XxxRewardGiverImpl：按奖励类型划分的 RewardGiverV2 实现；</li>
+            <li><code>BaseTaskProcessorV2</code>、<code>BaseRewardGiverV2Impl</code>：基类；</li>
+            <li><code>ruleEngine</code>：规则表达式解析与求值。</li>
+          </ul>
+        </li>
+      </ul>
+
+      <hr />
+
+      <h2>四、抽奖：实现要点</h2>
+
+      <h3>4.1 入口与主流程</h3>
+      <ul>
+        <li><strong>主入口</strong>：<code>MarketingActivityLotteryManager#lotteryLogic(LotteryParam)</code>，参数含 <code>userId</code>、<code>activityId</code>。</li>
+        <li><strong>另一入口</strong>：<code>lotteryWithoutChance(activity, userId)</code>，不扣机会、不扣免费次数，直接按奖池随机一次（用于纯免费活动等）。</li>
+      </ul>
+      <p>主流程在 <code>MarketingActivityLotteryManagerImpl</code> 中顺序为：</p>
+      <ol>
+        <li><strong>validateAndGetActivity</strong>：查活动是否存在、当前时间是否在 [startTime, endTime]；内测用户可跳过时间校验。</li>
+        <li><strong>parseAndValidateConfig</strong>：从 <code>MarketingPlatformActivity.getExchangeChanceConfig()</code> 取 JSON，解析出 <code>dailyFreeCount</code>、<code>exchangeRules</code>（见下）。</li>
+        <li><strong>免费 or 机会</strong>：若配置了每日免费次数且当日未用完（Redis Hash 按 userId 计数），则走免费抽奖；否则需要 1 条未使用的抽奖机会（表 <code>marketing_activity_lottery_chance</code>，<code>used=0</code>）。没有机会则先调用 <code>MarketingActivityLotteryChancePrefixAccountManager.exchangeLotteryChance</code> 扣积分并生成一条机会，再取一条参与抽奖，用后将该条置为 <code>used=1</code>。</li>
+        <li><strong>getReward</strong>：根据活动 ID 查奖池、用户历史中奖、缓存已发放数，按权重构造候选列表后 shuffle 取一条；有库存则乐观锁扣减，否则走保底奖品。</li>
+        <li><strong>createRewardRecord</strong>：写 <code>marketing_activity_reward_record</code>。</li>
+        <li><strong>sendReward</strong>：根据奖品类型（RewardType）调不同发奖（通卡 / Ko 币 / 实物处理）。</li>
+        <li><strong>sendLotteryWinSms</strong>：按实物/虚拟选短信模板（SMS_503695090 / SMS_503585093），带 <code>prizeName</code> 调 <code>SmsApi#userSendBatchSms</code>。</li>
+        <li><strong>marketingRewardTaskCache.incrTaskPrizeCount</strong>：更新奖品发放计数缓存。</li>
+      </ol>
+
+      <h3>4.2 抽奖配置 JSON（exchangeChanceConfig）</h3>
+      <p>存于表 <code>marketing_platform_activity</code> 字段 <code>exchange_chance_config</code>，示例：</p>
+      <pre><code>{
+  "dailyFreeCount": 1,
+  "exchangeRules": [
+    { "chanceNum": 1, "exchangeNum": 100 }
+  ]
+}</code></pre>
+      <ul>
+        <li><strong>dailyFreeCount</strong>：每日免费抽奖次数，≥0。</li>
+        <li><strong>exchangeRules</strong>：数组，每项 <code>chanceNum</code>（兑换得到几次机会）、<code>exchangeNum</code>（消耗多少积分）。实现上会取<strong>最小 exchangeNum</strong> 作为当前可用的兑换档位（即最少扣多少积分换 1 次机会）。</li>
+      </ul>
+      <p>解析与校验在 <code>parseAndValidateConfig(String exchangeChanceConfig)</code>，异常会抛或返回 null。</p>
+
+      <h3>4.3 奖池与中奖逻辑</h3>
+      <ul>
+        <li><strong>奖池</strong>：表 <code>marketing_activity_lottery_prize</code>，按 <code>activity_id</code> 查，字段含奖品类型、名称、权重（ratio）、库存（left_stock）、是否保底（guarantees_flag）等。</li>
+        <li><strong>getReward</strong>：排除用户已中过的奖品（按本活动历史记录）、超过库存的奖品后，按 ratio 放大成候选列表，shuffle 取 1 个；若扣库存失败或无可用奖品则用保底奖品。Beta 用户不扣库存。</li>
+      </ul>
+
+      <h3>4.4 发奖与短信</h3>
+      <ul>
+        <li><strong>processReward</strong>：按 <code>RewardType</code> 分支 —— 通卡调 UserPassCardApi；Ko 币调 IntegralAccountManager；实物只落记录（需填地址等后续流程）。</li>
+        <li><strong>中奖短信</strong>：<code>sendLotteryWinSms</code>，实物用模板 <code>SMS_503695090</code>，虚拟（通卡/Ko币/感谢参与）用 <code>SMS_503585093</code>，参数为 <code>prizeName</code>，bizSource 为 <code>lottery_win_sms</code>。</li>
+      </ul>
+
+      <hr />
+
+      <h2>五、活动任务：实现要点</h2>
+
+      <h3>5.1 消息从哪里来、怎么路由</h3>
+      <ul>
+        <li><strong>来源</strong>：业务库表通过 Canal 同步 binlog 到 Kafka，topic 一般与库表名或逻辑队列名对应。</li>
+        <li><strong>消费</strong>：本服务消费 Kafka 后，将 <code>queueName</code>（即 topic 或约定好的队列名）和消息体传给 <code>MessageProcessorContextV2#onMessage(queueName, messageContent)</code>。</li>
+        <li><strong>路由</strong>：
+          <ul>
+            <li>根据 <code>queueName</code> 从 <code>taskProcessorMap</code> 取到一批 <code>TaskProcessorV2</code>（每个处理器类上标了 <code>@ProcessorQueueV2(value = "队列名")</code>）。</li>
+            <li>根据 <code>queueName</code> 从 <code>PlatformActivityCache</code> 取「订阅该数据源」的活动任务列表（<code>MarketingActivityTaskRewardFatDto</code>）。</li>
+            <li>对每个活动任务构造 <code>ActivityProcessDto</code>（含活动信息 + 任务配置），调用 <code>processor.handle(flatMessage, activityProcessDto)</code>。</li>
+            <li>若返回的 <code>TaskRequestV2</code> 非空且 <code>isComplete()</code>，再根据任务配置的 <code>rewardType</code> 从 <code>rewardGiverMap</code> 取 <code>RewardGiverV2</code> 执行 <code>give(taskResponse)</code>。</li>
+          </ul>
+        </li>
+      </ul>
+
+      <h3>5.2 数据源与处理器对应关系</h3>
+      <table>
+        <thead>
+          <tr><th>队列名（与 Kafka topic 对应）</th><th>处理器类</th><th>业务含义</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>biz_center_open_table_info</td><td>OpenTableInfoSource</td><td>开台/关台</td></tr>
+          <tr><td>user_center_user_sign_log</td><td>UserSignLogSource</td><td>签到</td></tr>
+          <tr><td>user_center_user_base_info</td><td>UserBaseInfoSource</td><td>用户基础信息变更</td></tr>
+          <tr><td>member_center_t_member_recharge_log</td><td>PlatformMemberRechargeSource</td><td>会员充值</td></tr>
+          <tr><td>content_center_content_replay_info</td><td>ContentReplayInfoSource</td><td>内容回放</td></tr>
+        </tbody>
+      </table>
+      <p>每个处理器继承 <code>BaseTaskProcessorV2&lt;T&gt;</code>，核心步骤：</p>
+      <ul>
+        <li><strong>convert(FlatMessage)</strong>：把 Canal 消息转成带业务实体的 <code>TaskRequestV2</code>（如开台记录、签到记录）。</li>
+        <li><strong>check(taskRequest)</strong>：校验活动是否上线、是否在有效期内；部分数据源还会校验台球馆（仅 TXY 且开通通卡）、业务规则（如开台须已关台、非测试台、线上开台等）。再调用 <code>MarketingRuleService.checkActivityEligibility(activityRules, userContext)</code>，规则全部满足才通过。</li>
+        <li><strong>process(taskRequest)</strong>：根据当前数据计算任务进度、是否在本条数据上「完成」，设置 <code>TaskRequestV2</code> 的完成状态与奖励信息。</li>
+        <li><strong>saveResponseToUserTask</strong>：写入或更新 <code>MarketingUserTask</code>。</li>
+        <li>若完成，由 <code>MessageProcessorContextV2</code> 调用对应 <code>RewardGiverV2.give(taskResponse)</code>。</li>
+      </ul>
+
+      <h3>5.3 规则引擎</h3>
+      <ul>
+        <li><strong>配置</strong>：任务关联多条规则，每条是字符串表达式，如 <code>duration &gt;= 60</code>、<code>rechargeAmount &gt;= 100</code>、<code>isVip == true</code>。</li>
+        <li><strong>求值</strong>：处理器在 check 前会把「本条数据 + 活动上下文」放进 <code>userContext</code>（Map），如开台放 duration、amount、isVip、isGroup；充值放 rechargeAmount。</li>
+        <li><strong>MarketingRuleService.checkActivityEligibility(activityRules, userContext)</strong>：对每条规则用 RuleEngine 解析并求值，全部为 true 才通过（AND）。</li>
+        <li>规则与变量名需与各 Source 里 put 的 key 一致（如 duration、rechargeAmount）。</li>
+      </ul>
+
+      <h3>5.4 奖励发放器（RewardGiverV2）</h3>
+      <p>任务配置里有 <code>rewardType</code>（数字），对应枚举 <code>RewardType</code>。Spring 启动时扫描带 <code>@TaskRewardV2(value = RewardType.xxx)</code> 的 Bean，放进 <code>MessageProcessorContextV2</code> 的 <code>rewardGiverMap</code>，key 为 <code>rewardType.code()</code>。</p>
+      <p>常见对应关系：</p>
+      <table>
+        <thead>
+          <tr><th>RewardType</th><th>实现类</th><th>说明</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>TongCard</td><td>PlatformTongCardRewardGiverImpl</td><td>发通卡</td></tr>
+          <tr><td>KoCoin</td><td>IntegralRewardGiverImpl</td><td>发 Ko 币</td></tr>
+          <tr><td>LotteryPoints</td><td>LotteryChancePrefixRewardGiverImpl</td><td>增加抽奖积分</td></tr>
+          <tr><td>LotteryChance</td><td>LotteryChanceRewardGiverImpl</td><td>增加抽奖机会</td></tr>
+          <tr><td>KoCoin_EXCHANGE</td><td>KoCoinExchangeRewardGiverImpl</td><td>兑换 Ko 币</td></tr>
+          <tr><td>MakeUpSignCard</td><td>ReplenishmentCardGiverImpl</td><td>补签卡</td></tr>
+        </tbody>
+      </table>
+      <p>发奖前会走 <code>BaseRewardGiverV2Impl</code> 的<strong>总次数/每日次数</strong>限流（见下），通过则写 <code>marketing_activity_reward_record</code> 并调下游。</p>
+
+      <h3>5.5 限流（总次数 / 每日次数）</h3>
+      <ul>
+        <li><strong>总次数</strong>：Redis key<br /><code>ko:marketing:activity:reward:total_limit:{activityId}:{taskRewardId}:{rewardUserId}</code><br />用 Lua：未超 limit 则 INCR 返回 1，否则返回 0。</li>
+        <li><strong>每日次数</strong>：Redis key<br /><code>ko:marketing:activity:reward:daily_limit:{yyyyMMdd}:{activityId}:{taskRewardId}:{rewardUserId}</code><br />逻辑类似，首次 INCR 时设 EXPIRE 到当日结束。</li>
+        <li>在 <code>BaseRewardGiverV2Impl#checkRewardLimitNum</code> / <code>checkDailyRewardLimitNum</code> 中调用，返回 true 表示已达上限，不再发奖。</li>
+      </ul>
+
+      <h3>5.6 台球馆过滤</h3>
+      <p>开台、充值、回放等与台球馆相关的数据源，在 check 中会调 <code>BaseTaskProcessorV2#filterBilliards(billiardsId)</code>：只允许 <code>BilliardsFrom == "TXY"</code> 且 <code>isPassCard == 1</code> 的台球馆参与活动，否则直接不通过。</p>
+
+      <h3>5.7 消息去重</h3>
+      <p>同一条 Kafka 消息（以 <code>md5(messageContent)</code> 为 messageKey）在 3 小时内对<strong>同一个 Processor 类</strong>只处理一次。用 <code>CacheUtils.hasKey(processorClass, messageKey)</code> 判断，处理完后 <code>markMessage</code> 写入缓存，TTL 3 小时。</p>
+
+      <hr />
+
+      <h2>六、关键数据与存储</h2>
+      <table>
+        <thead>
+          <tr><th>存储</th><th>用途</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>marketing_platform_activity</td><td>活动主表，含 exchange_chance_config（抽奖配置 JSON）、时间、状态等。</td></tr>
+          <tr><td>marketing_activity_lottery_prize</td><td>奖池：活动维度，奖品类型、权重、库存、保底标识。</td></tr>
+          <tr><td>marketing_activity_lottery_chance</td><td>抽奖机会：用户维度，used=0 为未使用，用后置 1。</td></tr>
+          <tr><td>marketing_activity_reward_record</td><td>中奖/任务奖励记录（抽奖与活动任务共用表，通过字段区分）。</td></tr>
+          <tr><td>marketing_user_task</td><td>用户任务进度与完成状态（活动任务用）。</td></tr>
+          <tr><td>Redis</td><td>抽奖免费次数（Hash）；奖池发放计数；活动任务总次数/每日次数限流；消息去重。</td></tr>
+        </tbody>
+      </table>
+
+      <hr />
+
+      <h2>七、配置与扩展</h2>
+
+      <h3>7.1 抽奖</h3>
+      <ul>
+        <li><strong>改活动抽奖规则</strong>：改表 <code>marketing_platform_activity.exchange_chance_config</code> 的 JSON（dailyFreeCount、exchangeRules）；奖池改 <code>marketing_activity_lottery_prize</code>。</li>
+        <li><strong>新增奖品类型</strong>：在 <code>MarketingActivityLotteryManagerImpl#processReward</code> 增加对应 <code>RewardType</code> 分支并实现发奖；若需短信，在 <code>sendLotteryWinSms</code> 中增加模板或参数。</li>
+        <li><strong>中奖短信</strong>：当前实物 <code>SMS_503695090</code>，虚拟 <code>SMS_503585093</code>，参数 <code>prizeName</code>；若阿里云模板变量名不同，改 <code>sendLotteryWinSms</code> 里 params 的 key。</li>
+      </ul>
+
+      <h3>7.2 活动任务</h3>
+      <ul>
+        <li><strong>新增数据源</strong>：新增类继承 <code>BaseTaskProcessorV2&lt;T&gt;</code>，加 <code>@ProcessorQueueV2(value = "你的队列名")</code>，实现 <code>convert</code>、<code>check</code>、<code>process</code>；保证该队列被 Kafka 消费并调用 <code>onMessage</code> 时传入对应 queueName。后台需支持「活动任务订阅该数据源」。</li>
+        <li><strong>新增奖励类型</strong>：在 <code>RewardType</code> 枚举加一项；新增类实现 <code>RewardGiverV2</code> 并加 <code>@TaskRewardV2(value = 新类型)</code>，实现 <code>give</code>。</li>
+        <li><strong>规则变量</strong>：在对应 Processor 的 check/process 里往 <code>userContext</code> 放 Map 键值，规则表达式里用同名变量即可。</li>
+      </ul>
+
+      <hr />
+
+      <h2>八、排查参考</h2>
+      <ul>
+        <li><strong>抽奖</strong>：
+          <ul>
+            <li>日志：<code>开始执行抽奖逻辑</code>、<code>执行免费抽奖</code> / <code>执行消耗机会抽奖</code>、<code>抽奖算法执行成功</code>、<code>奖励发放成功</code>、<code>中奖短信发送</code>。</li>
+            <li>免费次数：Redis Hash，key 与 CacheUtils + 日期相关，field 为 userId。</li>
+            <li>机会：查 <code>marketing_activity_lottery_chance</code> 中该用户、该活动、used=0 的记录。</li>
+          </ul>
+        </li>
+        <li><strong>活动任务</strong>：
+          <ul>
+            <li>日志：<code>无相关活动，跳过处理消息</code>、<code>活动未上线或不在有效期内</code>、<code>Evaluating activity rules</code>、<code>rewardGiverV2 is null</code>。</li>
+            <li>限流：Redis key 含 <code>total_limit</code> 或 <code>daily_limit</code> + activityId + taskRewardId + userId。</li>
+            <li>重复：同一 messageKey + 同一 Processor 3 小时内只处理一次，可查去重缓存。</li>
+          </ul>
+        </li>
+        <li><strong>规则不通过</strong>：看对应 Source 里 <code>userContext</code> 放了哪些 key，以及规则表达式里的变量名、运算符是否与实现一致。</li>
+      </ul>
+
+      <p class="footnote">本文档随代码与表结构变更需同步更新，保证新人仅凭此文即可理解「做了什么、怎么做、关键在哪、如何扩与查」。</p>
+    </article>
+  </div>
+</body>
+</html>
